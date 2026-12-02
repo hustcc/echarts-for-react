@@ -17,9 +17,12 @@ export default class EChartsReactCore extends PureComponent<EChartsReactProps> {
   public ele: HTMLElement;
 
   /**
-   * if this is the first time we are resizing
+   * size of the container the current echarts instance was created for.
+   * used to tell a real container resize apart from the size-sensor's
+   * initial "trigger once" callback, which must not cancel the init animation.
    */
-  private isInitialResize: boolean;
+  private containerWidth: number;
+  private containerHeight: number;
 
   /**
    * echarts library entry
@@ -36,7 +39,8 @@ export default class EChartsReactCore extends PureComponent<EChartsReactProps> {
 
     this.echarts = props.echarts;
     this.ele = null;
-    this.isInitialResize = true;
+    this.containerWidth = -1;
+    this.containerHeight = -1;
     this.eventHandlerRefs = {};
   }
 
@@ -103,6 +107,10 @@ export default class EChartsReactCore extends PureComponent<EChartsReactProps> {
         // get final width and height
         const width = this.ele.clientWidth;
         const height = this.ele.clientHeight;
+
+        // remember the size the chart is initialised with
+        this.containerWidth = width;
+        this.containerHeight = height;
 
         // dispose temporary echart instance
         this.echarts.dispose(this.ele);
@@ -232,24 +240,31 @@ export default class EChartsReactCore extends PureComponent<EChartsReactProps> {
    * resize wrapper
    */
   private resize() {
-    // 1. get the echarts object
     const echartsInstance = this.getEchartsInstance();
+    if (!echartsInstance || !this.ele) return;
 
-    // 2. call echarts instance resize if not the initial resize
-    // resize should not happen on first render as it will cancel initial echarts animations
-    if (!this.isInitialResize) {
-      try {
-        echartsInstance.resize({
-          width: 'auto',
-          height: 'auto',
-        });
-      } catch (e) {
-        console.warn(e);
-      }
+    // 1. not initialised yet (the temporary instance is about to be disposed)
+    if (this.containerWidth < 0 || this.containerHeight < 0) return;
+
+    // 2. skip when the container size did not actually change.
+    //    the size-sensor fires once on bind; resizing then would cancel the
+    //    initial echarts animation without changing the layout.
+    const { clientWidth: width, clientHeight: height } = this.ele;
+    if (width === this.containerWidth && height === this.containerHeight) return;
+
+    // 3. remember the new size before resizing (cheap re-entrancy guard)
+    this.containerWidth = width;
+    this.containerHeight = height;
+
+    // 4. resize
+    try {
+      echartsInstance.resize({
+        width: 'auto',
+        height: 'auto',
+      });
+    } catch (e) {
+      console.warn(e);
     }
-
-    // 3. update variable for future calls
-    this.isInitialResize = false;
   }
 
   render(): React.ReactElement {
