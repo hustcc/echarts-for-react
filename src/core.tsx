@@ -1,6 +1,6 @@
 import type { ECharts } from 'echarts';
 import React, { PureComponent } from 'react';
-import { bind, clear } from 'size-sensor';
+import { bind } from 'size-sensor';
 import { pick } from './helper/pick';
 import { isFunction } from './helper/is-function';
 import { isString } from './helper/is-string';
@@ -20,6 +20,11 @@ export default class EChartsReactCore extends PureComponent<EChartsReactProps> {
    * if this is the first time we are resizing
    */
   private isInitialResize: boolean;
+
+  /**
+   * Unsubscribe function for the container resize listener.
+   */
+  private unbindResize?: () => void;
 
   /**
    * echarts library entry
@@ -127,18 +132,17 @@ export default class EChartsReactCore extends PureComponent<EChartsReactProps> {
   }
 
   /**
-   * dispose echarts and clear size-sensor
+   * dispose echarts and unbind resize
    */
   private dispose() {
-    if (this.ele) {
-      try {
-        clear(this.ele);
-      } catch (e) {
-        console.warn(e);
-      }
-      // dispose echarts instance
-      this.echarts.dispose(this.ele);
+    const unbindResize = this.unbindResize;
+    this.unbindResize = undefined;
+    try {
+      unbindResize?.();
+    } catch (e) {
+      console.warn(e);
     }
+    if (this.ele) this.echarts.dispose(this.ele);
   }
 
   /**
@@ -161,7 +165,7 @@ export default class EChartsReactCore extends PureComponent<EChartsReactProps> {
 
     // 5. on resize
     if (this.ele && autoResize) {
-      bind(this.ele, () => {
+      this.unbindResize = bind(this.ele, () => {
         this.resize();
       });
     }
