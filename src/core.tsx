@@ -95,27 +95,31 @@ export default class EChartsReactCore extends PureComponent<EChartsReactProps> {
    */
   public async initEchartsInstance(): Promise<ECharts> {
     return new Promise((resolve) => {
-      // create temporary echart instance
+      // create echart instance
       this.echarts.init(this.ele, this.props.theme, this.props.opts);
       const echartsInstance = this.getEchartsInstance();
 
-      echartsInstance.on('finished', () => {
+      const onFinished = () => {
+        // only needed for the first render
+        echartsInstance.off('finished', onFinished);
+
         // get final width and height
         const width = this.ele.clientWidth;
         const height = this.ele.clientHeight;
 
-        // dispose temporary echart instance
-        this.echarts.dispose(this.ele);
-
-        // recreate echart instance
+        // resize the same echart instance instead of recreating it,
+        // so the instance returned by getEchartsInstance() stays valid
         // we use final width and height only if not originally provided as opts
         const opts = {
           width,
           height,
           ...this.props.opts,
         };
-        resolve(this.echarts.init(this.ele, this.props.theme, opts));
-      });
+        echartsInstance.resize({ width: opts.width, height: opts.height } as any);
+        resolve(echartsInstance);
+      };
+
+      echartsInstance.on('finished', onFinished);
     });
   }
 

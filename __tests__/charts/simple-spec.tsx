@@ -47,6 +47,27 @@ describe('chart', () => {
     removeDom(div);
   });
 
+  it('keeps the instance returned by getEchartsInstance after mount', async () => {
+    let instance;
+    const div = createDiv();
+
+    const chartReady = new Promise((resolve) => {
+      const Comp = <ReactECharts ref={(e) => (instance = e)} option={options} onChartReady={resolve} />;
+      render(Comp, div);
+    });
+
+    // the instance a ref callback or useEffect gets right after mount
+    const mountedChart = instance.getEchartsInstance();
+    const readyChart: any = await chartReady;
+
+    // compare ids, jest can not print an echarts instance in a failure message
+    expect(readyChart.id).toBe(mountedChart.id);
+    expect(mountedChart.isDisposed()).toBeFalsy();
+
+    destroy(div);
+    removeDom(div);
+  });
+
   describe('container size', () => {
     it('default', () => {
       let instance;
